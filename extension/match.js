@@ -26,9 +26,19 @@
     out = out.replace(/[ąčęėįšųūž]/g, function (c) { return LT_MAP[c] || c; });
     // диакритика прочих языков
     out = out.normalize("NFD").replace(COMBINING, "");
+    return cleanup(out);
+  }
+
+  /* То же самое, но литовские буквы остаются как есть: «Užgavėnės» ≠ «Užgavenės». */
+  function normalizeStrict(s) {
+    if (!s) return "";
+    return cleanup(String(s).normalize("NFC").toLowerCase());
+  }
+
+  function cleanup(out) {
     out = out.replace(/[«»„“”"'`’‘]/g, " ");
     // оставляем латиницу, кириллицу и цифры; остальное — разделители
-    out = out.replace(/[^a-z0-9а-яё%]+/g, " ");
+    out = out.replace(/[^a-z0-9ąčęėįšųūžа-яё%]+/g, " ");
     // "20 %" на сайте и "20%" в базе — одно и то же; без этого "%" отрывается
     // в отдельный токен, отбрасывается по длине, и сравнение даёт 0
     out = out.replace(/(\d)\s+%/g, "$1%");
@@ -73,6 +83,39 @@
 
   function score(a, b) { return scoreDetail(a, b).score; }
 
+  /* Насколько точно совпадает написание - с литовскими буквами и регистром.
+     Нужна только для ничьих: 2 - текст идентичен, иначе 0..1. */
+  function exactness(a, b) {
+    var ra = String(a || "").normalize("NFC").replace(/\s+/g, " ").trim();
+    var rb = String(b || "").normalize("NFC").replace(/\s+/g, " ").trim();
+    if (ra === rb) return 2;
+    var ta = new Set(normalizeStrict(a).split(" "));
+    var tb = new Set(normalizeStrict(b).split(" "));
+    var inter = 0;
+    ta.forEach(function (t) { if (tb.has(t)) inter++; });
+    return (2 * inter) / (ta.size + tb.size);
+  }
+
+  /* Индекс самого похожего текста: сначала score, затем dice, затем точность
+     написания. Последнее важно для вопросов на орфографию, где варианты
+     «Užgavenės / Užgavėnės» без диакритики неразличимы. */
+  function pickBest(text, texts) {
+    var best = null;
+    for (var i = 0; i < texts.length; i++) {
+      var d = scoreDetail(text, texts[i]);
+      if (best) {
+        if (d.score < best.score) continue;
+        if (d.score === best.score) {
+          if (d.dice < best.dice) continue;
+          if (d.dice === best.dice &&
+              exactness(text, texts[i]) <= exactness(text, texts[best.index])) continue;
+        }
+      }
+      best = { index: i, score: d.score, dice: d.dice };
+    }
+    return best;
+  }
+
   /* Лучшее совпадение из списка записей базы.
      items: [{q, a, ...}]  → {entry, score, index} | null
 
@@ -82,16 +125,9 @@
      и перехватывают чужие ответы. */
   function bestMatch(text, items, threshold) {
     var th = typeof threshold === "number" ? threshold : 0.5;
-    var best = null;
-    for (var i = 0; i < items.length; i++) {
-      var d = scoreDetail(text, items[i].q);
-      if (!best || d.score > best.score ||
-          (d.score === best.score && d.dice > best.dice)) {
-        best = { entry: items[i], score: d.score, dice: d.dice, index: i };
-      }
-    }
-    if (best && best.score >= th) return best;
-    return null;
+    var best = pickBest(text, items.map(function (x) { return x.q; }));
+    if (!best || best.score < th) return null;
+    return { entry: items[best.index], score: best.score, dice: best.dice, index: best.index };
   }
 
   /* Лучший из вариантов на странице для сохранённого ответа.
@@ -99,22 +135,24 @@
 
      Ничьи разрешаем по dice — так же, как в bestMatch. Без этого ответ
      «Pietų Prūsija» одинаково хорошо ложится и на «Prūsija» (короткий вариант
-     целиком входит в ответ, score 1.0), и побеждал бы тот, что выше в списке. */
+     целиком входит в ответ, score 1.0), и побеждал бы тот, что выше в списке.
+     Если и dice равен, решает точное написание - см. pickBest. */
   function bestOption(answerText, options, threshold) {
     var th = typeof threshold === "number" ? threshold : 0.45;
-    var best = null;
-    for (var i = 0; i < options.length; i++) {
-      var d = scoreDetail(answerText, options[i].text);
-      if (!best || d.score > best.score ||
-          (d.score === best.score && d.dice > best.dice)) {
-        best = { option: options[i], score: d.score, dice: d.dice };
-      }
-    }
-    if (best && best.score >= th) return best;
-    return null;
+    var best = pickBest(answerText, options.map(function (o) { return o.text; }));
+    if (!best || best.score < th) return null;
+    return { option: options[best.index], score: best.score, dice: best.dice };
+  }
+
+  /* Оттенок (HSL) для цвета подсказки: 100% - зелёный #22c55e, дальше через
+     жёлтый к красному. 50% - порог bestMatch, ниже совпадений не бывает. */
+  function hue(sc) {
+    var k = Math.max(0, Math.min(1, (sc - 0.5) / 0.5));
+    return Math.round(k * 142);
   }
 
   root.QAMatch = {
+    hue: hue,
     normalize: normalize,
     tokens: tokens,
     score: score,

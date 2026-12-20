@@ -233,6 +233,8 @@
       $("#lastFix").textContent = T("last_fix");
       $("#lastFix").style.display = known ? "" : "none";
       $("#lastNew").textContent = T("last_new");
+      $("#lastDel").textContent = "🗑 " + T("del");
+      $("#lastDel").style.display = known ? "" : "none";
     });
   }
 
@@ -241,6 +243,18 @@
     var entry = data.filter(function (x) { return x.id === lastRec.entryId; })[0];
     if (!entry) { toast(T("last_gone")); renderLast(); return; }
     openModal(entry);
+  }
+
+  /* Удаляет запись, которая подсказала ответ. Совпадение нечёткое, и запись
+     может быть о другом вопросе - поэтому показываем, что именно удаляем. */
+  function deleteLast() {
+    if (!lastRec) return;
+    var entry = data.filter(function (x) { return x.id === lastRec.entryId; })[0];
+    if (!entry) { toast(T("last_gone")); renderLast(); return; }
+    if (!confirm(T("confirm_delete") + "\n\n" + entry.q + "\n→ " + (entry.a || T("no_answer")))) return;
+    data = data.filter(function (x) { return x.id !== entry.id; });
+    save().then(function () { render(); renderLast(); });
+    toast(T("t_deleted"));
   }
 
   function addLastAsNew() {
@@ -334,7 +348,7 @@
     if (dl) {
       if (confirm(T("confirm_delete"))) {
         data = data.filter(function (x) { return x.id !== dl.dataset.del; });
-        save().then(function () { render(); });
+        save().then(function () { render(); renderLast(); });
         toast(T("t_deleted"));
       }
     }
@@ -347,6 +361,7 @@
   $("#muteChk").addEventListener("change", function (e) { setMute(e.target.checked); });
   $("#lastFix").addEventListener("click", fixLast);
   $("#lastNew").addEventListener("click", addLastAsNew);
+  $("#lastDel").addEventListener("click", deleteLast);
   $("#importBtn").addEventListener("click", function () { $("#importFile").click(); });
   $("#importFile").addEventListener("change", function (e) {
     if (e.target.files && e.target.files[0]) importFile(e.target.files[0]);

@@ -203,6 +203,14 @@
     highlighted = [];
   }
 
+  /* Цвет подсказки зависит от того, насколько вопрос совпал с базой.
+     Переменная на <html> действует и на страницу, и на панель в Shadow DOM. */
+  function applyHue(match) {
+    var st = document.documentElement.style;
+    if (match) st.setProperty("--qa-ext-hue", String(window.QAMatch.hue(match.score)));
+    else st.removeProperty("--qa-ext-hue");
+  }
+
   /* Подсвечивает все варианты, соответствующие сохранённому ответу.
      Ответ может содержать несколько строк — тогда верных вариантов несколько. */
   var expectedParts = 0;
@@ -277,15 +285,16 @@
     "box-shadow:0 10px 34px rgba(0,0,0,.45);z-index:2147483000;overflow:hidden;font-size:14px;line-height:1.45}",
     ".hd{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#11161c;border-bottom:1px solid #2a333d;cursor:pointer}",
     ".dot{width:9px;height:9px;border-radius:50%;background:#6b7683;flex:none}",
-    ".dot.ok{background:#22c55e;box-shadow:0 0 8px #22c55e}",
+    // --qa-ext-hue наследуется с <html>, см. applyHue
+    ".dot.ok{background:hsl(var(--qa-ext-hue,142) 71% 45%);box-shadow:0 0 8px hsl(var(--qa-ext-hue,142) 71% 45%)}",
     ".dot.no{background:#f97316;box-shadow:0 0 8px #f97316}",
     ".hd b{font-size:13px;font-weight:700;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     ".chev{color:#9aa7b4;font-size:12px}",
     ".bd{padding:12px}",
     ".lbl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#9aa7b4;font-weight:700;margin-bottom:5px}",
     ".q{color:#c7d2dd;font-size:13px;max-height:76px;overflow:auto;margin-bottom:10px}",
-    ".ans{background:#1d242c;border-left:3px solid #22c55e;border-radius:8px;padding:9px 11px;",
-    "color:#d6f5e0;font-weight:600;white-space:pre-wrap;word-break:break-word}",
+    ".ans{background:#1d242c;border-left:3px solid hsl(var(--qa-ext-hue,142) 71% 45%);border-radius:8px;padding:9px 11px;",
+    "color:hsl(var(--qa-ext-hue,142) 61% 90%);font-weight:600;white-space:pre-wrap;word-break:break-word}",
     ".none{background:#1d242c;border-left:3px solid #f97316;border-radius:8px;padding:9px 11px;color:#f0a868;font-weight:600}",
     // ряд действий держим в одну строку: при нехватке места кнопки ужимаются,
     // а подпись обрезается многоточием - переносить их на вторую строку нельзя
@@ -561,6 +570,7 @@
 
     var options = collectOptions();
     var m = window.QAMatch.bestMatch(qText, db);
+    applyHue(m);
     var count = m ? highlightAnswers(m.entry.a, options) : 0;
 
     // задания без вариантов просят вписать ответ руками - подставим сами

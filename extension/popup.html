@@ -88,6 +88,7 @@
   .lastpick b{color:var(--accent2)}
   .lastrow{display:flex; gap:7px; flex-wrap:wrap}
   .lastrow .btn{font-size:12px; padding:7px 10px}
+  .btn.del:hover{border-color:var(--danger); color:var(--danger)}
   .muterow{display:flex; align-items:center; gap:9px; font-size:13px; cursor:pointer}
   .muterow input{width:15px; height:15px; accent-color:var(--accent); cursor:pointer}
   .toast{
@@ -131,6 +132,7 @@
     <div class="lastrow">
       <button class="btn" id="lastFix"></button>
       <button class="btn" id="lastNew"></button>
+      <button class="btn del" id="lastDel"></button>
     </div>
   </div>
   <div class="panelbox">

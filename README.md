@@ -23,12 +23,17 @@ Interface available in **English, Russian and Lithuanian**.
 
 The panel shows up by itself on a quiz page:
 
-- **answer found** - the correct option gets a green outline and a checkmark, and the panel
-  shows the answer text with the match confidence;
+- **answer found** - the suggested option gets an outline and a checkmark, and the panel
+  shows the answer text with the match confidence. The colour follows that confidence: green at
+  100%, through yellow, down to red at 50% - a reddish outline means the database entry may be
+  about a different question;
 - **not in the database** - buttons to add the question and to copy it;
 - click the panel header to collapse it.
 
 Questions with several correct answers are supported - every matching option is highlighted.
+
+Matching ignores Lithuanian diacritics, but when several options differ only in spelling
+(`Užgavenės` / `Užgavėnės`) the one spelled exactly like the stored answer wins.
 
 ### Adding a question
 
@@ -50,7 +55,8 @@ The question disappears from the page the moment you answer, so a wrong answer i
 would be unfixable once you had clicked it. The extension window therefore keeps the last
 question you answered, together with the option you picked and a link to the entry that
 suggested it - **✎ Fix the entry** corrects that entry in place, **＋ Add as new** files the
-question separately.
+question separately, and **🗑 Delete** removes that entry from the database (after showing you
+which one).
 
 ### Questions you type the answer into
 
