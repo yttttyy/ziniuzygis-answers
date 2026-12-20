@@ -57,15 +57,19 @@
 
   /* Подробная оценка похожести двух текстов.
      score    — итог 0..1 (учитывает и вхождение более короткого текста в длинный)
-     dice     — сбалансированность совпадения; нужен для разрешения ничьих */
+     dice     — сбалансированность совпадения; нужен для разрешения ничьих
+     conf     — уверенность для показа: 1 только у одинаковых текстов. score
+                насыщается до 1, как только короткий текст целиком входит в
+                длинный, поэтому общая фраза «Koks žodis yra praleistas?»
+                «совпадала на 100%» с любым вопросом, где она встречается */
   function scoreDetail(a, b) {
     var na = normalize(a), nb = normalize(b);
-    if (!na || !nb) return { score: 0, dice: 0 };
-    if (na === nb) return { score: 1, dice: 1 };
+    if (!na || !nb) return { score: 0, dice: 0, conf: 0 };
+    if (na === nb) return { score: 1, dice: 1, conf: 1 };
 
     var ta = new Set(tokens(a));
     var tb = new Set(tokens(b));
-    if (!ta.size || !tb.size) return { score: 0, dice: 0 };
+    if (!ta.size || !tb.size) return { score: 0, dice: 0, conf: 0 };
 
     var inter = 0;
     ta.forEach(function (t) { if (tb.has(t)) inter++; });
@@ -78,7 +82,8 @@
     var bonus = 0;
     if (na.length > 12 && (na.indexOf(nb) >= 0 || nb.indexOf(na) >= 0)) bonus = 0.25;
 
-    return { score: Math.min(1, Math.max(dice, coverage * 0.85) + bonus), dice: dice };
+    var sc = Math.min(1, Math.max(dice, coverage * 0.85) + bonus);
+    return { score: sc, dice: dice, conf: Math.min(0.99, (sc + dice) / 2) };
   }
 
   function score(a, b) { return scoreDetail(a, b).score; }
@@ -96,38 +101,41 @@
     return (2 * inter) / (ta.size + tb.size);
   }
 
-  /* Индекс самого похожего текста: сначала score, затем dice, затем точность
-     написания. Последнее важно для вопросов на орфографию, где варианты
+  /* Индекс самого похожего текста: сначала key (score или conf), затем dice,
+     затем точность написания. Последнее важно для вопросов на орфографию, где варианты
      «Užgavenės / Užgavėnės» без диакритики неразличимы. */
-  function pickBest(text, texts) {
+  function pickBest(text, texts, key) {
     var best = null;
     for (var i = 0; i < texts.length; i++) {
       var d = scoreDetail(text, texts[i]);
       if (best) {
-        if (d.score < best.score) continue;
-        if (d.score === best.score) {
+        if (d[key] < best[key]) continue;
+        if (d[key] === best[key]) {
           if (d.dice < best.dice) continue;
           if (d.dice === best.dice &&
               exactness(text, texts[i]) <= exactness(text, texts[best.index])) continue;
         }
       }
-      best = { index: i, score: d.score, dice: d.dice };
+      best = { index: i, score: d.score, dice: d.dice, conf: d.conf };
     }
     return best;
   }
 
   /* Лучшее совпадение из списка записей базы.
-     items: [{q, a, ...}]  → {entry, score, index} | null
+     items: [{q, a, ...}]  → {entry, score, conf, index} | null
 
-     При равном score побеждает запись с большим dice. Без этого короткие
+     Порог проверяем по score, а выбираем по conf. По одному score короткие
      обрывки вроде «Nepamiršk, kad gali rinktis net kelis atsakymus!»
      полностью покрываются любым длинным вопросом, набирают те же 1.0
      и перехватывают чужие ответы. */
   function bestMatch(text, items, threshold) {
     var th = typeof threshold === "number" ? threshold : 0.5;
-    var best = pickBest(text, items.map(function (x) { return x.q; }));
+    var best = pickBest(text, items.map(function (x) { return x.q; }), "conf");
     if (!best || best.score < th) return null;
-    return { entry: items[best.index], score: best.score, dice: best.dice, index: best.index };
+    return {
+      entry: items[best.index], score: best.score, dice: best.dice,
+      conf: best.conf, index: best.index
+    };
   }
 
   /* Лучший из вариантов на странице для сохранённого ответа.
@@ -139,15 +147,15 @@
      Если и dice равен, решает точное написание - см. pickBest. */
   function bestOption(answerText, options, threshold) {
     var th = typeof threshold === "number" ? threshold : 0.45;
-    var best = pickBest(answerText, options.map(function (o) { return o.text; }));
+    var best = pickBest(answerText, options.map(function (o) { return o.text; }), "score");
     if (!best || best.score < th) return null;
     return { option: options[best.index], score: best.score, dice: best.dice };
   }
 
   /* Оттенок (HSL) для цвета подсказки: 100% - зелёный #22c55e, дальше через
-     жёлтый к красному. 50% - порог bestMatch, ниже совпадений не бывает. */
-  function hue(sc) {
-    var k = Math.max(0, Math.min(1, (sc - 0.5) / 0.5));
+     жёлтый к красному на 50% и ниже. */
+  function hue(conf) {
+    var k = Math.max(0, Math.min(1, (conf - 0.5) / 0.5));
     return Math.round(k * 142);
   }
 

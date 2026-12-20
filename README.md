@@ -25,8 +25,9 @@ The panel shows up by itself on a quiz page:
 
 - **answer found** - the suggested option gets an outline and a checkmark, and the panel
   shows the answer text with the match confidence. The colour follows that confidence: green at
-  100%, through yellow, down to red at 50% - a reddish outline means the database entry may be
-  about a different question;
+  100%, through yellow, down to red at 50% and below - a reddish outline means the database entry may
+  be about a different question. Only an identical question gives 100%; one that merely contains
+  the stored text (or the other way round) scores lower the more the two differ;
 - **not in the database** - buttons to add the question and to copy it;
 - click the panel header to collapse it.
 

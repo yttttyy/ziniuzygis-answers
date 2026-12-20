@@ -207,7 +207,7 @@
      Переменная на <html> действует и на страницу, и на панель в Shadow DOM. */
   function applyHue(match) {
     var st = document.documentElement.style;
-    if (match) st.setProperty("--qa-ext-hue", String(window.QAMatch.hue(match.score)));
+    if (match) st.setProperty("--qa-ext-hue", String(window.QAMatch.hue(match.conf)));
     else st.removeProperty("--qa-ext-hue");
   }
 
@@ -407,7 +407,7 @@
 
     if (found) {
       u.body.querySelector(".ans").textContent = state.match.entry.a || T("no_answer");
-      var pct = Math.round(state.match.score * 100);
+      var pct = Math.round(state.match.conf * 100);
       var hl;
       if (state.hasInput) hl = state.filled ? T("panel_filled") : T("panel_fill_hint");
       else if (state.hlCount) hl = T("panel_hl_count", { n: state.hlCount, total: state.hlExpected });
